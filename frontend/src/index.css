@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Apply base styles to html and body */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', sans-serif; /* Using a common sans-serif font */
+}
+
+/* Ensure the root element takes full height and width */
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Transition for theme changes */
+html.dark {
+  color-scheme: dark; /* Helps browsers apply dark scrollbars etc. */
+}
+
+body {
+  @apply bg-background-light text-text-light;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+body.dark {
+  @apply bg-background-dark text-text-dark;
+}
+
+/* Custom scrollbar for better aesthetics in dark mode */
+/* For Webkit browsers (Chrome, Safari) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-background-light dark:bg-background-dark;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-text-secondary-light dark:bg-text-secondary-dark rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-primary-light dark:bg-primary-dark;
+}

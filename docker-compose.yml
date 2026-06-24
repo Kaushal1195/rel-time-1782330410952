@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: chat_app_db
+    environment:
+      POSTGRES_DB: generated_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432" # Expose PostgreSQL default port
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d generated_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chat_app_backend
+    ports:
+      - "5000:5000"
+    environment:
+      # DATABASE_URL should point to the 'db' service within the Docker network
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/generated_db
+      PORT: 5000
+      JWT_SECRET: your_jwt_secret_key_here # IMPORTANT: Change this to a strong, random secret in production
+      JWT_EXPIRES_IN: 1h
+    volumes:
+      - ./backend:/app # Mount for development hot-reloading (optional for production builds)
+      - ./database:/app/database # Mount schema.sql for migration script
+    depends_on:
+      db:
+        condition: service_healthy # Ensure DB is ready before starting backend
+    # Command to run migrations before starting the Node.js server
+    command: sh -c "npm run migrate && npm start"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Pass backend API URL to the frontend build process
+        VITE_API_BASE_URL: http://backend:5000/api
+    container_name: chat_app_frontend
+    ports:
+      - "3000:80" # Map host port 3000 to container's Nginx port 80
+    environment:
+      # This environment variable is used by the Nginx config to proxy API requests
+      # It's not directly used by the React app at runtime, but by Nginx.
+      # The VITE_API_BASE_URL ARG in Dockerfile is for the build process.
+      # For local development with `npm run dev`, you'd configure a proxy in vite.config.js
+      # or set the env var directly for the dev server.
+      # For this setup, Nginx handles the proxying.
+      NGINX_API_PROXY_HOST: backend
+      NGINX_API_PROXY_PORT: 5000
+    depends_on:
+      - backend # Frontend needs backend to be accessible for API calls
+    # No volume mount for frontend in this setup, as Nginx serves built static files.
+    # For development with hot-reloading, you'd typically run `npm run dev` outside Docker
+    # or use a separate dev container with volumes.
+
+volumes:
+  db_data: # Named volume for PostgreSQL data persistence
